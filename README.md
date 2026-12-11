@@ -67,7 +67,7 @@ saas-labs-call-dashboard/
 
 Clone the repository:
 
-git clone <YOUR_GITHUB_REPOSITORY_URL>
+git clone <https://github.com/Pratham9798/saas-labs-call-dashboard.git>
 cd saas-labs-call-dashboard
 
 
