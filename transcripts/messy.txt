@@ -1,0 +1,135 @@
+{
+  "seed": 1,
+  "stats_url": "http://localhost:3000/api/stats",
+  "checks": [
+    {
+      "check": "duplicates",
+      "pack": "messy",
+      "about": "Same event delivered more than once",
+      "run_id": "duplicates-1-mxjbft65",
+      "requests": 80,
+      "retries": 0,
+      "delivery_problems": [],
+      "expected": {
+        "total_calls": 15,
+        "answered": 8,
+        "abandoned": 5,
+        "in_progress": 4,
+        "waiting": 2,
+        "avg_wait_seconds": 31.2,
+        "sla_percent": 15.4,
+        "agents.available": 2,
+        "agents.on_call": 4,
+        "agents.break": 0,
+        "agents.offline": 0
+      },
+      "wrong_metrics": [],
+      "pass": true
+    },
+    {
+      "check": "out_of_order",
+      "pack": "messy",
+      "about": "Events arrive out of order, calls and agents",
+      "run_id": "out_of_order-1-mxjbft65",
+      "requests": 70,
+      "retries": 0,
+      "delivery_problems": [],
+      "expected": {
+        "total_calls": 15,
+        "answered": 10,
+        "abandoned": 3,
+        "in_progress": 3,
+        "waiting": 2,
+        "avg_wait_seconds": 17.4,
+        "sla_percent": 46.2,
+        "agents.available": 5,
+        "agents.on_call": 3,
+        "agents.break": 0,
+        "agents.offline": 0
+      },
+      "wrong_metrics": [],
+      "pass": true
+    },
+    {
+      "check": "late_after_end",
+      "pack": "messy",
+      "about": "call.ringing arrives after the call has ended",
+      "run_id": "late_after_end-1-mxjbft65",
+      "requests": 46,
+      "retries": 0,
+      "delivery_problems": [],
+      "expected": {
+        "total_calls": 8,
+        "answered": 6,
+        "abandoned": 2,
+        "in_progress": 0,
+        "waiting": 0,
+        "avg_wait_seconds": 22.8,
+        "sla_percent": 25,
+        "agents.available": 6,
+        "agents.on_call": 0,
+        "agents.break": 0,
+        "agents.offline": 0
+      },
+      "wrong_metrics": [],
+      "pass": true
+    },
+    {
+      "check": "sla_boundary",
+      "pack": "messy",
+      "about": "Waits of exactly 20.000s and 20.001s",
+      "run_id": "sla_boundary-1-mxjbft65",
+      "requests": 42,
+      "retries": 0,
+      "delivery_problems": [],
+      "expected": {
+        "total_calls": 6,
+        "answered": 6,
+        "abandoned": 0,
+        "in_progress": 0,
+        "waiting": 0,
+        "avg_wait_seconds": 17.5,
+        "sla_percent": 66.7,
+        "agents.available": 6,
+        "agents.on_call": 0,
+        "agents.break": 0,
+        "agents.offline": 0
+      },
+      "wrong_metrics": [],
+      "pass": true
+    },
+    {
+      "check": "unannounced_agent",
+      "pack": "messy",
+      "about": "An agent takes calls but never sends a status event",
+      "run_id": "unannounced_agent-1-mxjbft65",
+      "requests": 38,
+      "retries": 0,
+      "delivery_problems": [],
+      "expected": {
+        "total_calls": 8,
+        "answered": 5,
+        "abandoned": 3,
+        "in_progress": 0,
+        "waiting": 0,
+        "avg_wait_seconds": 21.2,
+        "sla_percent": 37.5,
+        "agents.available": 4,
+        "agents.on_call": 0,
+        "agents.break": 0,
+        "agents.offline": 0
+      },
+      "wrong_metrics": [],
+      "pass": true
+    }
+  ],
+  "passed": 5,
+  "total": 5,
+  "pass": true
+}
+PASS  duplicates
+PASS  out_of_order
+PASS  late_after_end
+PASS  sla_boundary
+PASS  unannounced_agent
+5 of 5 checks passed

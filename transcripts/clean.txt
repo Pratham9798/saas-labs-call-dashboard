@@ -1,0 +1,135 @@
+{
+  "seed": 1,
+  "stats_url": "http://localhost:3000/api/stats",
+  "checks": [
+    {
+      "check": "baseline",
+      "pack": "clean",
+      "about": "Ordered stream, every call completes or is abandoned",
+      "run_id": "baseline-1-mxjbeiw2",
+      "requests": 67,
+      "retries": 0,
+      "delivery_problems": [],
+      "expected": {
+        "total_calls": 15,
+        "answered": 8,
+        "abandoned": 7,
+        "in_progress": 0,
+        "waiting": 0,
+        "avg_wait_seconds": 20.6,
+        "sla_percent": 26.7,
+        "agents.available": 5,
+        "agents.on_call": 0,
+        "agents.break": 0,
+        "agents.offline": 0
+      },
+      "wrong_metrics": [],
+      "pass": true
+    },
+    {
+      "check": "open_calls",
+      "pack": "clean",
+      "about": "Some calls are still waiting or in progress when the run ends",
+      "run_id": "open_calls-1-mxjbeiw2",
+      "requests": 53,
+      "retries": 0,
+      "delivery_problems": [],
+      "expected": {
+        "total_calls": 12,
+        "answered": 7,
+        "abandoned": 2,
+        "in_progress": 1,
+        "waiting": 3,
+        "avg_wait_seconds": 24.4,
+        "sla_percent": 33.3,
+        "agents.available": 5,
+        "agents.on_call": 1,
+        "agents.break": 0,
+        "agents.offline": 0
+      },
+      "wrong_metrics": [],
+      "pass": true
+    },
+    {
+      "check": "skipped_ringing",
+      "pack": "clean",
+      "about": "call.ringing is never sent",
+      "run_id": "skipped_ringing-1-mxjbeiw2",
+      "requests": 46,
+      "retries": 0,
+      "delivery_problems": [],
+      "expected": {
+        "total_calls": 10,
+        "answered": 7,
+        "abandoned": 3,
+        "in_progress": 0,
+        "waiting": 0,
+        "avg_wait_seconds": 19,
+        "sla_percent": 40,
+        "agents.available": 5,
+        "agents.on_call": 0,
+        "agents.break": 0,
+        "agents.offline": 0
+      },
+      "wrong_metrics": [],
+      "pass": true
+    },
+    {
+      "check": "agent_statuses",
+      "pack": "clean",
+      "about": "Agents on break and offline",
+      "run_id": "agent_statuses-1-mxjbeiw2",
+      "requests": 44,
+      "retries": 0,
+      "delivery_problems": [],
+      "expected": {
+        "total_calls": 8,
+        "answered": 5,
+        "abandoned": 3,
+        "in_progress": 0,
+        "waiting": 0,
+        "avg_wait_seconds": 27.6,
+        "sla_percent": 12.5,
+        "agents.available": 4,
+        "agents.on_call": 0,
+        "agents.break": 1,
+        "agents.offline": 1
+      },
+      "wrong_metrics": [],
+      "pass": true
+    },
+    {
+      "check": "empty_run",
+      "pack": "clean",
+      "about": "Stats for a run with no events",
+      "run_id": "empty_run-1-mxjbeiw2",
+      "requests": 0,
+      "retries": 0,
+      "delivery_problems": [],
+      "expected": {
+        "total_calls": 0,
+        "answered": 0,
+        "abandoned": 0,
+        "in_progress": 0,
+        "waiting": 0,
+        "avg_wait_seconds": 0,
+        "sla_percent": 0,
+        "agents.available": 0,
+        "agents.on_call": 0,
+        "agents.break": 0,
+        "agents.offline": 0
+      },
+      "wrong_metrics": [],
+      "pass": true
+    }
+  ],
+  "passed": 5,
+  "total": 5,
+  "pass": true
+}
+PASS  baseline
+PASS  open_calls
+PASS  skipped_ringing
+PASS  agent_statuses
+PASS  empty_run
+5 of 5 checks passed
