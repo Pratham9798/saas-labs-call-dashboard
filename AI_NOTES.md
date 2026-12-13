@@ -2,60 +2,64 @@
 
 ## 1. AI Tools Used
 
-AI assistance was used during development to help understand requirements, explore implementation approaches, debug issues, and improve code readability.
+ChatGPT was used as a development assistant throughout this assignment to understand requirements, explore implementation approaches, troubleshoot errors, review code, and improve documentation.
 
 ## 2. Areas Where AI Assistance Was Used
 
-### Project Understanding
-- Breaking down the take-home assignment into backend, frontend, database, and testing tasks.
-- Understanding webhook processing and event-driven system requirements.
-- Planning the dashboard structure and API responsibilities.
+ChatGPT assisted with:
 
-### Backend Development
-- Assistance with TypeScript interfaces and event validation.
-- Reviewing HMAC-SHA256 signature verification.
-- Exploring duplicate event handling and out-of-order event processing.
-- Debugging API responses and database queries.
+- Understanding the assignment requirements and breaking the work into manageable tasks.
+- Designing the backend architecture and database structure.
+- Implementing webhook processing, signature verification, duplicate-event handling, and out-of-order event processing.
+- Setting up SQLite for local development and PostgreSQL for persistent production storage.
+- Connecting the React frontend to the backend APIs.
+- Debugging TypeScript errors and resolving build issues.
+- Preparing the README, DESIGN document, and testing instructions.
 
-### Frontend Development
-- Assistance with React component structure and state management.
-- Connecting dashboard views to backend APIs.
-- Improving the presentation of call records and agent status cards.
-- Debugging CSS layout issues.
+All suggested changes were reviewed and tested during development.
 
-### Documentation
-- Assistance in structuring project documentation, including README and system design notes.
+## 3. Examples of AI Suggestions That Were Incorrect
 
-## 3. Verification and Testing
+### Example 1: Incorrect simulator statistics URL
 
-AI-generated suggestions were reviewed and tested against the actual implementation.
+An initially suggested simulator command used an incorrect statistics endpoint. This caused response parsing errors because the simulator was not receiving the expected JSON response.
 
-Verification included:
+I investigated the issue, checked the simulator's expected endpoint, and corrected the command to use the complete `/api/stats` URL.
 
-- Running backend TypeScript type checks.
-- Building and running the frontend.
-- Testing the health endpoint.
-- Testing the statistics, calls, and agents APIs.
-- Running the provided simulator against the webhook endpoint.
+### Example 2: Incorrect TypeScript dynamic import approach
 
-Both simulator packs passed all their checks:
+An earlier suggested implementation for selecting the database-specific webhook processor caused a TypeScript compilation error. The imported module types did not expose the processor function as expected.
 
-| Simulator Pack | Checks Passed |
-|---|---:|
-| Clean | 5/5 |
-| Messy | 5/5 |
-| Total | 10/10 |
+I reviewed the compiler error and changed the implementation to use explicit dynamic import branches for SQLite and PostgreSQL. The backend build passed after the correction.
 
-Messy scenarios included duplicate events, out-of-order delivery, late events, SLA boundary conditions, and unannounced agents.
+These examples reinforced the importance of checking AI-generated suggestions against actual compiler output, application behaviour, and test results.
 
-## 4. Developer Review
+## 4. Developer Contribution
 
-AI assistance was used as a development aid, not as a replacement for understanding or verification.
+One area I worked on was the frontend-to-backend API integration.
 
-Implementation decisions and generated suggestions were reviewed during development. The final code and behavior were tested locally using the provided simulator and dashboard.
+I updated the frontend API configuration to use an environment variable (`VITE_API_BASE_URL`) with a localhost fallback. This allows the same frontend code to communicate with the local backend during development and the deployed backend in production.
 
-I reviewed the event-processing flow, database projections, API behavior, and dashboard integration to understand how the components work together and how the system handles edge cases.
+I also reviewed the integration and verified that the frontend production build completed successfully.
 
-## 5. Limitations
+The implementation was developed with ChatGPT assistance, and I reviewed and tested the resulting changes.
 
-The project was developed and tested locally. Any production deployment, scaling, monitoring, and security hardening beyond the assignment requirements would require additional work.
+## 5. Verification and Testing
+
+The implementation was tested using the assignment's clean and messy simulator packs against both database configurations.
+
+| Configuration | Clean pack | Messy pack | Total |
+|---|---:|---:|---:|
+| SQLite | 5/5 | 5/5 | 10/10 |
+| PostgreSQL | 5/5 | 5/5 | 10/10 |
+| **Overall** | **10/10** | **10/10** | **20/20** |
+
+Backend and frontend production builds also completed successfully.
+
+## 6. Developer Review
+
+AI assistance was used as a development aid rather than as a replacement for testing and reviewing the implementation. Suggestions were checked against actual build output, simulator results, and application behaviour.
+
+## 7. Limitations
+
+The project was developed with AI assistance and tested locally against SQLite and a Neon PostgreSQL database. Production deployment, monitoring, and operational behaviour should be verified separately before submission.

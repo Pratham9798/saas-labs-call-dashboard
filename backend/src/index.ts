@@ -1,9 +1,7 @@
-
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import webhookRouter from "./routes/webhook.js";
-import statsRouter from "./routes/stats.js";
 
 dotenv.config({ path: ".env" });
 
@@ -33,10 +31,43 @@ app.get("/health", (_req, res) => {
   });
 });
 
-// API routes
-app.use("/webhooks", webhookRouter);
-app.use("/api", statsRouter);
+async function startServer() {
+  const databaseDriver = process.env.DATABASE_DRIVER || "sqlite";
 
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+  if (databaseDriver === "postgres") {
+    const { initializePostgres } = await import(
+      "./database/postgres.js"
+    );
+    await initializePostgres();
+
+    const { default: statsRouter } = await import(
+      "./routes/postgresStats.js"
+    );
+    app.use("/api", statsRouter);
+
+    console.log("Using PostgreSQL database.");
+  } else if (databaseDriver === "sqlite") {
+    // Importing this module initializes the SQLite database.
+    await import("./database/db.js");
+
+    const { default: statsRouter } = await import(
+      "./routes/stats.js"
+    );
+    app.use("/api", statsRouter);
+
+    console.log("Using SQLite database.");
+  } else {
+    throw new Error(`Unsupported DATABASE_DRIVER: ${databaseDriver}`);
+  }
+
+  app.use("/webhooks", webhookRouter);
+
+  app.listen(PORT, () => {
+    console.log(`Server running on http://localhost:${PORT}`);
+  });
+}
+
+startServer().catch((error) => {
+  console.error("Failed to start server:", error);
+  process.exit(1);
 });

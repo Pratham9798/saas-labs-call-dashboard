@@ -2,294 +2,167 @@
 
 ## 1. Overview
 
-The Live Call Center Dashboard is designed to receive call-center events through a webhook, process them reliably, maintain the latest state of calls and agents, and expose this information through REST APIs.
+The Live Call Center Dashboard receives call-center events through a signed webhook, validates and processes them, maintains call and agent state, and exposes operational metrics through REST APIs.
 
-The system has three main components:
+The application has three main components:
 
-- Simulator: Generates call-center events and sends them to the backend.
-- Backend: Validates, authenticates, processes, and stores incoming events.
-- Frontend: Displays call statistics, call records, and agent availability.
+- **Simulator:** Generates call-center events and sends them to the backend.
+- **Backend:** Verifies signatures, validates events, handles duplicates and out-of-order delivery, and updates database projections.
+- **Frontend:** Displays call statistics, call records, and agent availability.
+
+The application supports SQLite for local development and PostgreSQL for production.
 
 ## 2. Architecture
 
-                 Call Simulator
-                       |
-                       | HTTP POST
-                       | X-Signature
-                       v
-              Express Webhook API
-                       |
-                       v
-              Signature Verification
-                       |
-                       v
-                Event Validation
-                       |
-                       v
-                Event Processor
-                       |
-                       v
-                 SQLite Database
-                  /     |      \
-                 /      |       \
-              Calls   Agents   Events
-                 \      |       /
-                  \     |      /
-                   REST APIs
-                       |
-                       v
-               React Dashboard
-                       |
-              -------------------
-              |        |        |
-           Overview  Calls   Agents
+```mermaid
+flowchart TD
+    A[Call Simulator] -->|HTTP POST + HMAC signature| B[Express Webhook API]
+    B --> C[Signature Verification]
+    C --> D[Event Validation]
+    D --> E[Event Processor]
+    E --> F{DATABASE_DRIVER}
+    F -->|sqlite| G[SQLite]
+    F -->|postgres| H[PostgreSQL / Neon]
+    G --> I[Events, Calls, Agents]
+    H --> I
+    I --> J[REST APIs]
+    J --> K[React + TypeScript Dashboard]
+    K --> L[Overview]
+    K --> M[Calls]
+    K --> N[Agents]
 ```
 
-## 3. Backend Design
+The backend selects its database using `DATABASE_DRIVER`. SQLite is the default for local development. PostgreSQL is initialized when PostgreSQL mode is selected. Database modules are loaded dynamically so the unused database implementation is not initialized.
 
-The backend is built using Node.js, Express, and TypeScript.
+## 3. Backend and Event Processing
 
-Its responsibilities include:
+The backend uses Node.js, Express, and TypeScript.
 
-- Receiving webhook events.
-- Verifying webhook signatures.
-- Validating event payloads.
-- Preventing duplicate event processing.
-- Handling events that arrive out of order.
-- Updating call and agent state.
-- Providing statistics and records through REST APIs.
+### Webhook authentication
 
-### 3.1 Webhook Authentication
+Incoming webhook requests are verified using HMAC-SHA256 and a shared secret. The signature is calculated from the raw request body and checked against the `X-Signature` header.
 
-The webhook uses HMAC-SHA256 to verify that incoming requests were generated using the shared secret.
+Invalid signatures are rejected with HTTP 401. The original request body is retained during JSON parsing so verification uses the original payload.
 
-The signature is calculated using the raw request body.
+### Event validation
 
-Expected header format:
+The backend validates the event structure, identifiers, event type, timestamp, and required event-specific fields.
 
-`X-Signature: sha256=<hex_digest>`
+Supported event types include:
 
-Invalid signatures are rejected with HTTP 401.
+- `call.queued`
+- `call.ringing`
+- `call.answered`
+- `call.ended`
+- `agent.status_changed`
 
-The raw request body is retained during JSON parsing so that signature verification uses the original payload.
+Malformed events are rejected. Unknown event types are acknowledged and ignored.
 
-### 3.2 Event Validation
+### Duplicate event handling
 
-Incoming events are validated before processing.
+Each event is uniquely identified by `(run_id, event_id)`. A database uniqueness constraint prevents the same event from being inserted more than once.
 
-The backend checks the event structure and required fields, including event ID, run ID, event type, and occurrence timestamp.
+This makes webhook processing idempotent when the simulator retries deliveries.
 
-Malformed payloads and invalid timestamps are rejected.
+### Out-of-order event handling
 
-Unknown event types are ignored rather than being processed as recognized events.
+The system uses `occurred_at` rather than webhook receipt time as the source of truth.
 
-### 3.3 Idempotency
+After accepting a new event, the backend replays stored events for the affected run in occurrence-time order and rebuilds the call and agent projections. A database ordering identifier provides a deterministic tie-breaker for events with matching timestamps.
 
-Each event has a unique event ID within its simulator run.
-
-The database enforces uniqueness using the combination of `run_id` and `event_id`.
-
-This prevents the same event from being applied multiple times when a webhook delivery is retried.
-
-### 3.4 Out-of-Order Event Processing
-
-The system uses occurred_at as the source of truth rather than the time at which the backend received an event. After
-
-accepting a new event, the stored events for the affected run are replayed in occurrence-time order to rebuild the call and
-
-agent projections. This ensures that delayed and out-of-order deliveries do not simply overwrite newer state.
+This approach handles delayed events without allowing an older event to overwrite newer state simply because it arrived later.
 
 ## 4. Database Design
 
-SQLite is used as the persistent storage layer through `better-sqlite3`.
+The database contains three main tables:
 
-The database contains three main tables.
+| Table | Purpose |
+|---|---|
+| `events` | Stores accepted webhook event history, including event IDs, run IDs, timestamps, and payloads. |
+| `calls` | Stores the reconstructed state of calls, including status, queue, caller, assigned agent, and lifecycle timestamps. |
+| `agents` | Stores the latest known status and update timestamp for each agent within a run. |
 
-### 4.1 Events
+Calls and agents are scoped by `run_id`, keeping simulator runs isolated.
 
-Stores incoming webhook events.
+The event history is the source of truth. The `calls` and `agents` tables are queryable projections rebuilt from that history.
 
-Important fields:
-
-- `run_id`
-- `event_id`
-- `occurred_at`
-- Event payload and type
-
-A unique constraint on `(run_id, event_id)` prevents duplicate events within a run.
-
-### 4.2 Calls
-
-Stores the current projected state of each call.
-
-Important fields include:
-
-- `run_id`
-- `call_id`
-- `status`
-- `agent_id`
-- `from_number`
-- `queue`
-- `queued_at`
-- `ringing_at`
-- `answered_at`
-- `ended_at`
-- `end_reason`
-- `last_event_at`
-
-Calls are identified within their simulator run.
-
-### 4.3 Agents
-
-Stores the latest known status of each agent.
-
-Important fields include:
-
-- `run_id`
-- `agent_id`
-- `status`
-- `last_event_at`
-
-Agent status is determined from the latest `agent.status_changed` event.
-
-An agent without a status-change event is not included in the agent status distribution.
+Both database implementations use transactional processing to keep event storage and projected state consistent. PostgreSQL additionally uses a transaction-scoped advisory lock per run to serialize concurrent processing for the same run.
 
 ## 5. API Design
-
-The backend exposes the following endpoints:
 
 | Method | Endpoint | Responsibility |
 |---|---|---|
 | GET | `/health` | Health check |
-| POST | `/webhooks/calls` | Receive webhook events |
+| POST | `/webhooks/calls` | Receive signed webhook events |
 | GET | `/api/stats?run_id=<id>` | Retrieve aggregated statistics |
 | GET | `/api/calls?run_id=<id>` | Retrieve call records |
 | GET | `/api/agents?run_id=<id>` | Retrieve agent records |
 
-The `run_id` parameter keeps data from different simulator runs isolated.
+The `run_id` parameter isolates data from different simulator runs.
 
-## 6. Statistics Calculation
+## 6. Metrics and Time Handling
 
-The statistics API calculates metrics from the stored call and agent state.
+The statistics API calculates metrics from the reconstructed call and agent state.
 
-### Total Calls
+- **Total calls:** Number of distinct calls.
+- **Answered calls:** Calls with an `answered_at` timestamp, including calls that subsequently ended.
+- **Abandoned calls:** Calls ended with reason `abandoned` without being answered.
+- **In progress:** Answered calls that have not ended.
+- **Waiting:** Queued calls that have neither been answered nor ended.
+- **Average wait time:** Average time between queue and answer for answered calls with valid timestamps.
+- **SLA achievement:** Percentage of answered calls meeting the 20-second threshold, calculated against answered and abandoned calls.
 
-The number of distinct calls in the selected run.
+The simulator's latest event occurrence timestamp is used as simulated current time. This avoids relying on the server clock when calculating durations for calls that remain open.
 
-### Answered Calls
+## 7. Frontend
 
-Calls that have an `answered_at` timestamp, including calls that have subsequently ended.
+The frontend uses React, TypeScript, and Vite. It provides three views:
 
-### Abandoned Calls
+- **Overview:** Call metrics, average wait time, SLA achievement, and agent status distribution.
+- **Calls:** Individual call records, status, queue, assigned agent, wait time, and duration.
+- **Agents:** Agent records and their latest status.
 
-Calls that ended with reason `abandoned` without being answered.
+Dashboard data refreshes automatically every three seconds. The frontend API base URL is configurable through `VITE_API_BASE_URL`, allowing the same application to run locally and against a deployed backend.
 
-### In Progress
+## 8. Design Trade-offs
 
-Calls that have been answered but have not ended.
+1. **Event replay versus incremental updates:** Rebuilding projections from event history makes out-of-order processing easier to reason about and keeps state consistent with accepted events. The trade-off is additional database work as event history grows.
 
-### Waiting
+2. **SQLite versus PostgreSQL:** SQLite keeps local setup simple and avoids requiring a separate database service. PostgreSQL provides a more suitable shared persistent database for production and concurrent webhook processing. Supporting both requires maintaining two database implementations.
 
-Calls that have been queued but have neither been answered nor ended.
+3. **Per-run serialization versus maximum concurrency:** PostgreSQL advisory locks serialize processing for the same simulator run, reducing race conditions during projection rebuilds. The trade-off is that events for one run cannot be processed concurrently, although separate runs can be processed independently.
 
-### Average Wait Time
+## 9. Reliability and Error Handling
 
-Calculated as the average difference between `answered_at` and `queued_at` for answered calls with valid queue timestamps.
+The implementation handles invalid signatures, malformed payloads, duplicate deliveries, out-of-order events, late events, empty runs, and missing agent announcements.
 
-The result is rounded to one decimal place.
+The simulator's clean and messy scenario packs exercise normal and edge-case behavior.
 
-### SLA Achievement
+## 10. Testing Results
 
-The SLA threshold is 20 seconds.
+Both database implementations were tested using the supplied simulator:
 
-The percentage is calculated as:
+| Database | Clean scenarios | Messy scenarios | Total |
+|---|---:|---:|---:|
+| SQLite | 5/5 | 5/5 | 10/10 |
+| PostgreSQL (Neon) | 5/5 | 5/5 | 10/10 |
+| **Total** | **10/10** | **10/10** | **20/20** |
 
-`(Answered calls within 20 seconds / (Answered calls + Abandoned calls)) × 100`
+Backend TypeScript compilation and frontend production builds also completed successfully.
 
-Calls without a queue timestamp do not count as meeting the SLA.
+## 11. Known Limitations and Future Improvements
 
-The result is rounded to one decimal place.
+- Rebuilding projections after each accepted event can become expensive for runs with large event histories. Incremental projection updates with periodic reconciliation could improve performance.
+- Automated unit and integration test coverage could be expanded beyond the supplied simulator scenarios.
+- Production deployment should be monitored for database connectivity, webhook failures, and service restarts.
+- Pagination and filtering could be added to the calls and agents APIs for larger datasets.
+- Authentication and role-based access control could be added if the dashboard is exposed to multiple users.
 
-## 7. Simulated Time
+## 12. Technology Choices
 
-The simulator uses event occurrence timestamps to represent time.
-
-For a simulator run, the latest `occurred_at` timestamp is used as the simulated current time.
-
-This avoids depending on the actual server clock when calculating waiting durations for open calls.
-
-## 8. Frontend Design
-
-The frontend is built using React and TypeScript.
-
-It contains three main dashboard views.
-
-### Overview
-
-Displays:
-
-- Total calls
-- Answered calls
-- Abandoned calls
-- Waiting calls
-- Calls in progress
-- Average wait time
-- SLA achievement
-- Agent status distribution
-
-### Calls
-
-Displays individual call records, including caller number, status, assigned agent, queue, wait time, and duration.
-
-### Agents
-
-Displays individual agents, their latest status, and the timestamp of their latest status update.
-
-The frontend refreshes dashboard data every three seconds.
-
-## 9. Error Handling and Reliability
-
-The implementation handles several important webhook scenarios:
-
-- Invalid webhook signatures
-- Invalid event payloads
-- Duplicate event delivery
-- Out-of-order event delivery
-- Late events
-- Missing agent status announcements
-- Empty simulator runs
-
-Event insertion and projection updates are performed transactionally. This ensures that a processing failure does not leave
-
-the event history and projected state partially updated.
-
-## 10. Testing
-
-The provided simulator includes clean and messy scenario packs.
-
-The clean scenarios cover normal call activity, open calls, skipped ringing events, agent statuses, and empty runs.
-
-The messy scenarios cover duplicate events, out-of-order events, late events after call completion, SLA boundary conditions, and unannounced agents.
-
-Both simulator packs have been executed successfully, with all 10 checks passing.
-
-## 11. Technology Decisions
-
-SQLite: Provides persistent storage without requiring a separate database server, making the project straightforward to run locally.
-
-Express: Provides a lightweight HTTP API and webhook endpoint.
-
-TypeScript: Helps catch type errors and makes event structures and API responses easier to maintain.
-
-React: Provides a component-based approach for building the dashboard.
-
-HMAC-SHA256: Provides webhook request authentication using a shared secret.
-
-Event storage and projections: Preserve incoming events while maintaining queryable call and agent state.
-
-## 12. Actual Test Result
-
-Test pack	Scenarios	Result
-Clean	     5	        Passed
-Messy	     5	        Passed
-Total	     10	        All passed
+- **Node.js, Express, TypeScript:** Backend API and event processing.
+- **React, TypeScript, Vite:** Dashboard interface.
+- **SQLite and PostgreSQL:** Local and production persistence.
+- **Neon:** Managed PostgreSQL hosting.
+- **HMAC-SHA256:** Webhook authentication.
+- **Event history and projections:** Reliable reconstruction of call and agent state.
