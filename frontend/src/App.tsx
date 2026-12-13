@@ -1,6 +1,8 @@
 
 import { useEffect, useState } from "react";
 import "./App.css";
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:3000";
 
 interface DashboardStats {
   run_id: string;
@@ -55,7 +57,7 @@ function App() {
 
     try {
       const response = await fetch(
-        `http://localhost:3000/api/stats?run_id=${encodeURIComponent(runId)}`
+        `${API_BASE_URL}/api/stats?run_id=${encodeURIComponent(runId)}`
       );
 
       if (!response.ok) {
@@ -74,7 +76,7 @@ function App() {
 
     try {
       const response = await fetch(
-        `http://localhost:3000/api/calls?run_id=${encodeURIComponent(runId)}`
+        `${API_BASE_URL}/api/calls?run_id=${encodeURIComponent(runId)}`
       );
 
       if (!response.ok) {
@@ -93,7 +95,7 @@ function App() {
 
   try {
     const response = await fetch(
-      `http://localhost:3000/api/agents?run_id=${encodeURIComponent(runId)}`
+      `${API_BASE_URL}/api/agents?run_id=${encodeURIComponent(runId)}`
     );
 
     if (!response.ok) {
