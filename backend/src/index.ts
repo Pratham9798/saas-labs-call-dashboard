@@ -1,9 +1,19 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import { createHash } from "node:crypto";
 import webhookRouter from "./routes/webhook.js";
 
+
 dotenv.config({ path: ".env" });
+
+const diagnosticSecret = process.env.WEBHOOK_SECRET ?? "";
+console.log("[TEMP] Secret length:", diagnosticSecret.length);
+console.log(
+  "[TEMP] Secret fingerprint:",
+  createHash("sha256").update(diagnosticSecret).digest("hex")
+);
+
 
 interface RequestWithRawBody extends express.Request {
   rawBody?: Buffer;
